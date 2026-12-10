@@ -705,12 +705,6 @@ export interface ParagraphFormatSpec {
 }
 
 function applyParagraphFormat(p: Word.Paragraph, spec: ParagraphFormatSpec): void {
-  if (spec.list === "bullet") applyStyle(p, "ListBullet");
-  else if (spec.list === "number") applyStyle(p, "ListNumber");
-  else if (spec.list === "none") {
-    applyStyle(p, "Normal");
-    p.detachFromList();
-  }
   applyStyle(p, spec.style);
   if (spec.alignment) p.alignment = spec.alignment;
   if (spec.space_before !== undefined) p.spaceBefore = spec.space_before;
@@ -719,6 +713,37 @@ function applyParagraphFormat(p: Word.Paragraph, spec: ParagraphFormatSpec): voi
   if (spec.first_line_indent !== undefined) p.firstLineIndent = spec.first_line_indent;
   if (spec.left_indent !== undefined) p.leftIndent = spec.left_indent;
   if (spec.right_indent !== undefined) p.rightIndent = spec.right_indent;
+}
+
+/**
+ * Makes the paragraphs one bullet / numbered list, or removes list formatting. Tries the built-in "List Bullet" /
+ * "List Number" styles first; if Word rejects those, builds a real list with the list API.
+ */
+async function applyList(ctx: Word.RequestContext, items: Word.Paragraph[], kind: "bullet" | "number" | "none"): Promise<void> {
+  if (!items.length) return;
+  if (kind === "none") {
+    items.forEach((p) => p.load("isListItem"));
+    await ctx.sync();
+    items.filter((p) => p.isListItem).forEach((p) => p.detachFromList()); // throws on paragraphs that are not list items
+    items.forEach((p) => applyStyle(p, "Normal"));
+    await ctx.sync();
+    return;
+  }
+  try {
+    items.forEach((p) => applyStyle(p, kind === "bullet" ? "ListBullet" : "ListNumber"));
+    await ctx.sync();
+    return;
+  } catch {
+    // fall through to the list API
+  }
+  items.forEach((p) => applyStyle(p, "ListParagraph"));
+  const list = items[0].startNewList();
+  list.load("id");
+  await ctx.sync();
+  if (kind === "bullet") list.setLevelBullet(0, "Solid" as Word.ListBullet);
+  else list.setLevelNumbering(0, "Arabic" as Word.ListNumbering, [0, "."]);
+  items.slice(1).forEach((p) => p.attachToList(list.id, 0));
+  await ctx.sync();
 }
 
 /** Applies a style and/or paragraph formatting to a paragraph range, or to the selected paragraphs. */
@@ -737,6 +762,7 @@ export async function formatParagraphs(from: number | undefined, to: number | un
     }
     items.forEach((p) => applyParagraphFormat(p, spec));
     await ctx.sync();
+    if (spec.list) await applyList(ctx, items, spec.list);
     return items.length;
   });
 }

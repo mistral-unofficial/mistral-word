@@ -563,7 +563,10 @@ export class ToolRunner {
       const args = call.function.arguments ? JSON.parse(call.function.arguments) : {};
       return await this.dispatch(call.function.name, args);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      let message = err instanceof Error ? err.message : String(err);
+      // Office.js errors (e.g. "InvalidArgument") say little; the debug info names the failing property.
+      const where = (err as { debugInfo?: { errorLocation?: string } })?.debugInfo?.errorLocation;
+      if (where) message += ` (at ${where})`;
       return { result: `Error: ${message}`, summary: `Failed: ${message}`, ok: false };
     }
   }
