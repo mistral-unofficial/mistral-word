@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mistral for Word</title>
+    <!-- Office.js must be loaded from the Microsoft CDN, not bundled. -->
+    <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+    <link rel="stylesheet" href="./taskpane.css" />
+    <script type="module" src="./taskpane.ts"></script>
+  </head>
+  <body>
+    <header class="header">
+      <img src="../icon-32.png" alt="" width="20" height="20" />
+      <h1>Mistral</h1>
+      <span id="model-badge" class="badge"></span>
+      <button id="new-chat" class="icon" title="New chat" aria-label="New chat">＋</button>
+      <button id="toggle-settings" class="icon" title="Settings" aria-label="Settings" aria-pressed="false">⚙</button>
+    </header>
+
+    <main>
+      <!-- Chat -->
+      <section id="chat-view" class="view chat">
+        <div id="chat-log" class="chat-log" aria-live="polite">
+          <div class="empty" id="chat-empty">
+            <p><strong>Ask anything about your document.</strong></p>
+            <p>Mistral can read your document, write and rewrite text, fix spelling and grammar, build tables, apply styles and add comments — just say what you want, e.g. <em>“Make this paragraph more concise”</em>, <em>“Add a table of contents”</em> or <em>“Proofread the document and show the changes as tracked changes”</em>.</p>
+          </div>
+        </div>
+        <form id="chat-form" class="chat-form">
+          <div id="attachments" class="attachments" hidden></div>
+          <textarea id="chat-input" rows="3" placeholder="Ask Mistral… (Enter to send, Shift+Enter for newline, paste or drop images / .docx / .txt / CSV)"></textarea>
+          <div class="row">
+            <button type="submit" id="chat-send" class="primary">Send</button>
+            <button type="button" id="attach" title="Attach image, .docx, text or CSV" aria-label="Attach file">📎</button>
+            <input id="file-input" type="file" accept="image/*,.docx,.txt,.md,.markdown,.csv,.tsv" multiple hidden />
+            <button type="button" id="chat-stop" hidden>Stop</button>
+            <div class="menu-wrap">
+              <button type="button" id="actions-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="actions-menu">Actions ▴</button>
+              <div id="actions-menu" class="menu" role="menu" hidden>
+              <button type="button" role="menuitem" data-quick="Give me a short summary of this document: purpose, structure with the main headings, key points and anything that looks unfinished or inconsistent. Do not change anything.">Summarize document</button>
+              <button type="button" role="menuitem" data-quick="Proofread the selected text (or the whole document if nothing is selected): fix spelling, grammar and punctuation. Switch on track changes first, so I can review every correction, and use minimal edits.">Proofread (tracked)</button>
+              <button type="button" role="menuitem" data-quick="Improve the writing of the selected text: clearer, more fluent, same meaning, same language and tone. Replace it in place.">Improve writing</button>
+              <button type="button" role="menuitem" data-quick="Shorten the selected text by about a third without losing the key points. Replace it in place.">Make concise</button>
+              <button type="button" role="menuitem" data-quick="Rewrite the selected text in a more formal, professional tone. Replace it in place.">Make more formal</button>
+              <button type="button" role="menuitem" data-quick="Translate the selected text into English. Keep the formatting and replace it in place.">Translate to English</button>
+              <button type="button" role="menuitem" data-quick="Translate the selected text into German. Keep the formatting and replace it in place.">Translate to German</button>
+              <button type="button" role="menuitem" data-quick="Review this document critically and add comments on unclear passages, errors, inconsistencies and weak arguments. Do not change the text.">Review with comments</button>
+              <button type="button" role="menuitem" data-quick="Apply consistent formatting to the whole document: heading styles for headings, Normal for body text, one font, consistent spacing, real bullet and numbered lists instead of manual ones.">Clean up formatting</button>
+              <button type="button" role="menuitem" data-quick="Insert a table of contents at the start of the document. If the headings are not formatted with heading styles, fix that first.">Add table of contents</button>
+              <button type="button" role="menuitem" data-local="remove-ai-content">Remove AI content</button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Settings -->
+      <section id="settings-view" class="view" hidden>
+        <div class="label-row">
+          <label for="set-key">Mistral API key</label>
+          <a id="get-api-key" class="label-link" href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer">Get API key</a>
+        </div>
+        <input id="set-key" type="password" autocomplete="off" placeholder="Paste your key from console.mistral.ai" />
+        <p class="hint">Requests go directly from Word to api.mistral.ai.</p>
+        <label for="set-model">Model</label>
+        <div class="row">
+          <select id="set-model"></select>
+          <button id="set-refresh" title="Load models available to your key">↻</button>
+        </div>
+        <p class="hint">The model must support function calling<br>(i.e. mistral-medium-3.5, mistral-large-4).</p>
+        <div class="label-row">
+          <label for="set-temp">Temperature <span id="set-temp-val"></span></label>
+          <button type="button" id="temp-info-toggle" class="info-toggle" aria-expanded="false" aria-controls="temp-info" aria-label="What does temperature do?" title="What does temperature do?">i</button>
+        </div>
+        <div id="temp-info" class="info-box" hidden>
+          <p>How predictable or varied Mistral's answers are:</p>
+          <ul>
+            <li><strong>0–0.3</strong> for precise tasks</li>
+            <li><strong>0.4–0.6</strong> balanced (0.4 is the default)</li>
+            <li><strong>0.7–1.0</strong> for creative tasks</li>
+          </ul>
+        </div>
+        <input id="set-temp" type="range" min="0" max="1" step="0.05" />
+        <label for="set-base">API base URL</label>
+        <input id="set-base" type="url" />
+        <label class="check"><input id="set-track" type="checkbox" /> Mark inserted content (hidden content controls)</label>
+        <p class="hint">Lets “Remove AI content” find what Mistral inserted. Turn off if you do not want content controls in your documents.</p>
+        <div class="row">
+          <button id="set-save" class="primary">Save</button>
+          <button id="set-test">Test connection</button>
+        </div>
+        <div id="status" class="status" role="status" hidden></div>
+      </section>
+    </main>
+
+    <div id="confirm" class="modal" hidden>
+      <div class="modal-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+        <h2 id="confirm-title"></h2>
+        <p id="confirm-message"></p>
+        <div class="row modal-actions">
+          <button type="button" id="confirm-cancel">Cancel</button>
+          <button type="button" id="confirm-ok" class="danger"></button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
